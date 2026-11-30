@@ -47,8 +47,11 @@ public class BeastModel<T extends BeastEntity> extends GeoModel<T> {
         CoreGeoBone head = getAnimationProcessor().getBone("head");
         if (head != null) {
             EntityModelData data = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
-            head.setRotX(head.getRotX() + data.headPitch() * Mth.DEG_TO_RAD);
-            head.setRotY(head.getRotY() + data.netHeadYaw() * Mth.DEG_TO_RAD);
+            // Clamp so the head can never swing around wildly (e.g. right after the body turns fast).
+            float pitch = Mth.clamp(data.headPitch(), -30.0F, 30.0F);
+            float yaw = Mth.clamp(Mth.wrapDegrees(data.netHeadYaw()), -45.0F, 45.0F);
+            head.setRotX(head.getRotX() + pitch * Mth.DEG_TO_RAD);
+            head.setRotY(head.getRotY() + yaw * Mth.DEG_TO_RAD);
         }
     }
 }
