@@ -1,0 +1,21 @@
+package com.benignbeasts.registry;
+
+import com.benignbeasts.BenignBeasts;
+import com.benignbeasts.entity.BeastSpecies;
+import com.benignbeasts.entity.TrexEntity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public class ModEntities {
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
+            DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BenignBeasts.MODID);
+
+    public static final RegistryObject<EntityType<TrexEntity>> TREX = ENTITY_TYPES.register("trex",
+            () -> EntityType.Builder.of(TrexEntity::new, MobCategory.CREATURE)
+                    .sized(BeastSpecies.TREX.width(), BeastSpecies.TREX.height())
+                    .clientTrackingRange(12)
+                    .build("trex"));
+}
