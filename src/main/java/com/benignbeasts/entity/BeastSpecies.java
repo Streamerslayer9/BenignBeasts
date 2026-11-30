@@ -41,7 +41,7 @@ public record BeastSpecies(
             2.6f, 3.4f,
             0.5f,
             "walk2",  // 'walk' in the placeholder file only animates 9 bones; walk2 is the fuller one
-            "run",
+            "walk2",  // TEMP: the placeholder 'run' is glitchy (looks lifted from the raptor), so chasing reuses walk2
             "attack",
             TrexCoats.COMMON,
             TrexCoats.UNCOMMON);
