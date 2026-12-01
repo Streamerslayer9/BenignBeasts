@@ -1,8 +1,0 @@
-{
-  "type": "forge:add_spawns",
-  "biomes": "#benignbeasts:spawns/dakotaraptor",
-  "spawners": [
-    { "type": "benignbeasts:dakotaraptor", "weight": 8, "minCount": 3, "maxCount": 3 },
-    { "type": "benignbeasts:dakotaraptor", "weight": 2, "minCount": 4, "maxCount": 6 }
-  ]
-}
