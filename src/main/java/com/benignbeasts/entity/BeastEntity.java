@@ -62,6 +62,17 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
+    /**
+     * Client-side bookkeeping for head-look so the head offset is never added twice
+     * (see BeastModel.setCustomAnimations). Not saved, not synced.
+     */
+    public static final class HeadLookState {
+        public float baseX, baseY;
+        public float lastX = Float.NaN, lastY = Float.NaN;
+    }
+
+    public final HeadLookState headLook = new HeadLookState();
+
     protected BeastEntity(EntityType<? extends BeastEntity> type, Level level) {
         super(type, level);
         setMaxUpStep(1.5F); // big legs: step up blocks without jumping

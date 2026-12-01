@@ -1,6 +1,7 @@
 package com.benignbeasts.entity;
 
 import com.benignbeasts.entity.ai.PackFollowGoal;
+import com.benignbeasts.entity.ai.PackSpacingGoal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -33,6 +34,7 @@ public abstract class SmallCarnivoreEntity extends BeastEntity {
         registerTameGoals(); // Sit (1) and Follow (3), plus owner-defense targeting
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.3D, true));
         if (species().packAnimal()) {
+            this.goalSelector.addGoal(3, new PackSpacingGoal(this, 1.0D));
             this.goalSelector.addGoal(4, new PackFollowGoal(this, 1.0D));
         }
         this.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.0D));

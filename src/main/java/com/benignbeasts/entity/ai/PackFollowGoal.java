@@ -14,8 +14,8 @@ import java.util.List;
  */
 public class PackFollowGoal extends Goal {
     private static final double SEARCH_RADIUS = 24.0;
-    private static final double START_DISTANCE_SQR = 7.0 * 7.0;
-    private static final double STOP_DISTANCE_SQR = 3.5 * 3.5;
+    private static final double START_DISTANCE_SQR = 16.0 * 16.0; // only drift back once this far from the leader
+    private static final double STOP_DISTANCE_SQR = 10.0 * 10.0;  // and stop well short of crowding the leader
 
     private final BeastEntity mob;
     private final double speed;
