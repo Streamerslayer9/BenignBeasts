@@ -1,7 +1,11 @@
 package com.benignbeasts.entity;
 
+import com.benignbeasts.entity.ai.BeastFollowOwnerGoal;
+import com.benignbeasts.entity.ai.BeastOwnerHurtByTargetGoal;
+import com.benignbeasts.entity.ai.BeastOwnerHurtTargetGoal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -10,16 +14,21 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.SitWhenOrderedToDoGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -37,14 +46,19 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.List;
 
 /**
- * Base class for every beast. Extends TamableAnimal so taming (step 2) and breeding (step 4)
- * can be added without changing the class hierarchy.
+ * Base class for every beast. Extends TamableAnimal so breeding (a later step) can be added
+ * without changing the class hierarchy.
  *
- * Step 1 gives it: GeckoLib animation, a coat (texture) that is saved and synced, and sounds.
+ * Step 1: GeckoLib animation, coat (texture), sounds.
+ * Step 2: personality, taming, owner, and FOLLOW / WANDER / SIT commands.
  */
 public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
     private static final EntityDataAccessor<String> COAT =
             SynchedEntityData.defineId(BeastEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> PERSONALITY =
+            SynchedEntityData.defineId(BeastEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> COMMAND =
+            SynchedEntityData.defineId(BeastEntity.class, EntityDataSerializers.INT);
 
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -65,12 +79,14 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
                 .add(Attributes.FOLLOW_RANGE, 24.0);
     }
 
-    // ------------------------------------------------------------------ coat
+    // ------------------------------------------------------------ synced data
 
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(COAT, "");
+        this.entityData.define(PERSONALITY, "");
+        this.entityData.define(COMMAND, BeastCommand.FOLLOW.ordinal());
     }
 
     public String getCoat() {
@@ -87,16 +103,41 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
         return coat.isEmpty() ? species().commonCoats().get(0) : coat;
     }
 
+    public Personality getPersonality() {
+        return Personality.byId(this.entityData.get(PERSONALITY));
+    }
+
+    public void setPersonality(Personality personality) {
+        this.entityData.set(PERSONALITY, personality.id());
+    }
+
+    public BeastCommand getCommand() {
+        return BeastCommand.byOrdinal(this.entityData.get(COMMAND));
+    }
+
+    public void setCommand(BeastCommand command) {
+        this.entityData.set(COMMAND, command.ordinal());
+        boolean sit = command == BeastCommand.SIT;
+        setOrderedToSit(sit);
+        setInSittingPose(sit);
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putString("Coat", getCoat());
+        tag.putString("Personality", this.entityData.get(PERSONALITY));
+        tag.putInt("Command", this.entityData.get(COMMAND));
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         setCoat(tag.getString("Coat"));
+        this.entityData.set(PERSONALITY, tag.getString("Personality"));
+        if (tag.contains("Command")) {
+            this.entityData.set(COMMAND, tag.getInt("Command"));
+        }
     }
 
     @Nullable
@@ -104,16 +145,102 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType reason, @Nullable SpawnGroupData spawnData,
                                         @Nullable CompoundTag dataTag) {
+        RandomSource random = level.getRandom();
         if (getCoat().isEmpty()) {
             // Natural spawns are Common (85%) or Uncommon (15%). Placeholder odds.
-            RandomSource random = level.getRandom();
             List<String> pool = random.nextFloat() < 0.15F ? species().uncommonCoats() : species().commonCoats();
             setCoat(pool.get(random.nextInt(pool.size())));
+        }
+        if (this.entityData.get(PERSONALITY).isEmpty()) {
+            setPersonality(Personality.random(random));
         }
         return super.finalizeSpawn(level, difficulty, reason, spawnData, dataTag);
     }
 
-    // ------------------------------------------------------------ breeding stubs (step 4)
+    // ------------------------------------------------------------------ taming
+
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        boolean clientSide = this.level().isClientSide();
+
+        if (!isTame()) {
+            if (species().tameItem().test(stack)) {
+                if (!clientSide) attemptTame(player, stack);
+                return InteractionResult.sidedSuccess(clientSide);
+            }
+            return super.mobInteract(player, hand);
+        }
+
+        // Your own tamed beast: empty main hand cycles FOLLOW -> WANDER -> SIT
+        if (isOwnedBy(player) && hand == InteractionHand.MAIN_HAND && stack.isEmpty()) {
+            if (!clientSide) cycleCommand(player);
+            return InteractionResult.sidedSuccess(clientSide);
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    private void attemptTame(Player player, ItemStack stack) {
+        TamingRules.Result result = TamingRules.evaluate(this, player);
+
+        if (!result.conditionsMet()) {
+            // Refuses, item is not used up. The hint is for testing and can be removed later.
+            player.displayClientMessage(
+                    Component.translatable("message.benignbeasts.hint." + getPersonality().id(), getDisplayName()), true);
+            this.level().broadcastEntityEvent(this, (byte) 6); // smoke
+            return;
+        }
+
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+
+        if (this.random.nextDouble() < result.chance()) {
+            this.tame(player);
+            setCommand(BeastCommand.FOLLOW);
+            getNavigation().stop();
+            setTarget(null);
+            this.level().broadcastEntityEvent(this, (byte) 7); // hearts
+            player.displayClientMessage(Component.translatable("message.benignbeasts.tamed", getDisplayName()), true);
+        } else {
+            this.level().broadcastEntityEvent(this, (byte) 6); // smoke
+            player.displayClientMessage(Component.translatable("message.benignbeasts.tame_failed", getDisplayName()), true);
+        }
+    }
+
+    private void cycleCommand(Player player) {
+        BeastCommand next = getCommand().next();
+        setCommand(next);
+        getNavigation().stop();
+        player.displayClientMessage(
+                Component.translatable("message.benignbeasts.command." + next.id(), getDisplayName()), true);
+    }
+
+    /** A tamed beast never targets its owner or its owner's other pets. */
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        if (isTame()) {
+            if (isOwnedBy(target)) return false;
+            if (target instanceof TamableAnimal other && other.isTame()
+                    && other.getOwnerUUID() != null && other.getOwnerUUID().equals(getOwnerUUID())) {
+                return false;
+            }
+        }
+        return super.canAttack(target);
+    }
+
+    /**
+     * Goals shared by every beast type. Priorities: Sit 1, Follow 3. Species-type classes use
+     * Float 0, Melee 2, Stroll 4, Look 5-6, and call this from registerGoals().
+     */
+    protected void registerTameGoals() {
+        this.goalSelector.addGoal(1, new SitWhenOrderedToDoGoal(this));
+        this.goalSelector.addGoal(3, new BeastFollowOwnerGoal(this, 1.1D, 12.0F, 5.0F));
+        this.targetSelector.addGoal(1, new BeastOwnerHurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new BeastOwnerHurtTargetGoal(this));
+    }
+
+    // ------------------------------------------------------ breeding stubs (later)
 
     @Nullable
     @Override
@@ -123,7 +250,7 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
 
     @Override
     public boolean isFood(ItemStack stack) {
-        return false; // taming/feeding comes in step 2; stops wheat putting it "in love"
+        return false; // keeps vanilla "love mode" off; feeding/affection comes in a later step
     }
 
     // --------------------------------------------------------------- animation
@@ -134,7 +261,6 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
         RawAnimation idle = RawAnimation.begin().thenLoop(prefix + "idle");
         RawAnimation walk = RawAnimation.begin().thenLoop(prefix + species().walkAnim());
         RawAnimation run = RawAnimation.begin().thenLoop(prefix + species().runAnim());
-        RawAnimation attack = RawAnimation.begin().then(prefix + species().attackAnim(), Animation.LoopType.PLAY_ONCE);
 
         // Movement: idle / walk / run (run while it has an attack target)
         controllers.add(new AnimationController<>(this, "move", 6, state -> {
@@ -145,14 +271,18 @@ public abstract class BeastEntity extends TamableAnimal implements GeoEntity {
         }));
 
         // One-shot animations, triggered from code with triggerAnim("action", "<name>")
-        controllers.add(new AnimationController<>(this, "action", 0, state -> PlayState.STOP)
-                .triggerableAnim("attack", attack));
+        AnimationController<BeastEntity> action = new AnimationController<>(this, "action", 0, state -> PlayState.STOP);
+        if (!species().attackAnim().isEmpty()) {
+            action.triggerableAnim("attack",
+                    RawAnimation.begin().then(prefix + species().attackAnim(), Animation.LoopType.PLAY_ONCE));
+        }
+        controllers.add(action);
     }
 
     @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
-        if (hit && !this.level().isClientSide()) {
+        if (hit && !this.level().isClientSide() && !species().attackAnim().isEmpty()) {
             triggerAnim("action", "attack");
         }
         return hit;

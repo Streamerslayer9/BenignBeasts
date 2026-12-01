@@ -1,14 +1,20 @@
 package com.benignbeasts.entity;
 
+import com.benignbeasts.entity.coats.DakotaraptorCoats;
 import com.benignbeasts.entity.coats.TrexCoats;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Everything that differs between species lives here, in one place.
  * (Later this can move to datapack JSON; for now it is one Java record so it is easy to tune.)
  *
- * ALL NUMBERS BELOW ARE PLACEHOLDERS until the client gives real stats.
+ * Stats below are PLACEHOLDERS until the client gives real numbers.
+ * Sizes (width/height/modelScale) are the client's: the model is shown exactly as drawn. Don't change them.
  */
 public record BeastSpecies(
         String id,
@@ -22,15 +28,22 @@ public record BeastSpecies(
         float modelScale,      // 1.0 = model exactly as drawn in Blockbench
         String walkAnim,       // animation names, without the "animation.<id>." prefix
         String runAnim,
-        String attackAnim,
+        String attackAnim,     // "" = this model has no attack animation yet
+        float jumpBoost,       // 1.0 = normal jump height
+        boolean packAnimal,    // wild ones stick together as a pack
+        Predicate<ItemStack> tameItem,   // what the player holds out to tame it
+        Item favoriteFood,               // used by the affection system (later step)
         List<String> commonCoats,
         List<String> uncommonCoats) {
 
-    /**
-     * The Trex model as drawn is ~6.8 blocks tall and ~26 blocks long (tail included).
-     * modelScale 0.5 makes it ~3.4 x 13 blocks, which fits a Minecraft world better.
-     * Change modelScale (and width/height to match) if you want it bigger. Hitbox ~= model size * scale.
-     */
+    /** "Raw meat (any)": raw beef, porkchop, mutton, chicken, rabbit. Fish are for the piscivores. */
+    public static final Predicate<ItemStack> RAW_MEAT = stack ->
+            stack.is(Items.BEEF) || stack.is(Items.PORKCHOP) || stack.is(Items.MUTTON)
+                    || stack.is(Items.CHICKEN) || stack.is(Items.RABBIT);
+
+    /** Small carnivores: raw meat or bones. */
+    public static final Predicate<ItemStack> RAW_MEAT_OR_BONES = stack -> RAW_MEAT.test(stack) || stack.is(Items.BONE);
+
     public static final BeastSpecies TREX = new BeastSpecies(
             "trex",
             120.0,   // health
@@ -38,11 +51,40 @@ public record BeastSpecies(
             16.0,    // bite damage
             1.5,     // attack knockback
             0.6,     // knockback resistance
-            2.6f, 3.4f,
-            0.5f,
+            3.6f, 6.5f,
+            1.0f,
             "walk2",  // 'walk' in the placeholder file only animates 9 bones; walk2 is the fuller one
             "walk2",  // TEMP: the placeholder 'run' is glitchy (looks lifted from the raptor), so chasing reuses walk2
             "attack",
+            1.0f,
+            false,
+            RAW_MEAT,
+            Items.MUTTON,   // Trex favorite food: raw mutton
             TrexCoats.COMMON,
             TrexCoats.UNCOMMON);
+
+    /**
+     * Small carnivore (AI type 3). Fast run, higher jump, hunts in packs of 3+.
+     * Raw meat or bones tame it; favorite food is raw chicken.
+     * Stats are placeholders. Model is shown exactly as drawn (scale 1.0); hitbox ~ body size.
+     * Its model has no attack animation yet, so the bite plays none for now.
+     */
+    public static final BeastSpecies DAKOTARAPTOR = new BeastSpecies(
+            "dakotaraptor",
+            50.0,    // health
+            0.34,    // speed (fast)
+            8.0,     // bite damage
+            0.5,     // attack knockback
+            0.1,     // knockback resistance
+            1.8f, 2.8f,
+            1.0f,
+            "walk",
+            "run",
+            "",
+            1.5f,    // higher jump
+            true,    // pack
+            RAW_MEAT_OR_BONES,
+            Items.CHICKEN,  // favorite food: raw chicken
+            DakotaraptorCoats.COMMON,
+            DakotaraptorCoats.UNCOMMON);
 }

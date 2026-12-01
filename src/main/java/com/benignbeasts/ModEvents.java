@@ -21,11 +21,17 @@ public class ModEvents {
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.TREX.get(), BeastEntity.createAttributes(BeastSpecies.TREX).build());
+        event.put(ModEntities.DAKOTARAPTOR.get(), BeastEntity.createAttributes(BeastSpecies.DAKOTARAPTOR).build());
     }
 
     @SubscribeEvent
     public static void registerSpawnPlacements(SpawnPlacementRegisterEvent event) {
         event.register(ModEntities.TREX.get(),
+                SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Mob::checkMobSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.OR);
+        event.register(ModEntities.DAKOTARAPTOR.get(),
                 SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Mob::checkMobSpawnRules,
@@ -36,6 +42,7 @@ public class ModEvents {
     public static void addToCreativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             event.accept(ModItems.TREX_SPAWN_EGG);
+            event.accept(ModItems.DAKOTARAPTOR_SPAWN_EGG);
         }
     }
 }

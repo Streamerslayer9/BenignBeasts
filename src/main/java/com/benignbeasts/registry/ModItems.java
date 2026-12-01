@@ -13,4 +13,7 @@ public class ModItems {
 
     public static final RegistryObject<Item> TREX_SPAWN_EGG = ITEMS.register("trex_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.TREX, 0x5B4B32, 0x9AA354, new Item.Properties()));
+
+    public static final RegistryObject<Item> DAKOTARAPTOR_SPAWN_EGG = ITEMS.register("dakotaraptor_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.DAKOTARAPTOR, 0x7A5C3A, 0xC9A24D, new Item.Properties()));
 }

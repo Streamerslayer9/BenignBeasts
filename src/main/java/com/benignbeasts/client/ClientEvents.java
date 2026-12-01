@@ -14,5 +14,6 @@ public class ClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.TREX.get(), ctx -> new BeastRenderer<>(ctx, BeastSpecies.TREX));
+        event.registerEntityRenderer(ModEntities.DAKOTARAPTOR.get(), ctx -> new BeastRenderer<>(ctx, BeastSpecies.DAKOTARAPTOR));
     }
 }

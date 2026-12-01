@@ -45,6 +45,7 @@ public class BeastModel<T extends BeastEntity> extends GeoModel<T> {
         super.setCustomAnimations(animatable, instanceId, animationState);
 
         CoreGeoBone head = getAnimationProcessor().getBone("head");
+        if (head == null) head = getAnimationProcessor().getBone("Head"); // the raptor model capitalises it
         if (head != null) {
             EntityModelData data = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
             // Clamp so the head can never swing around wildly (e.g. right after the body turns fast).
