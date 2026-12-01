@@ -35,3 +35,31 @@ table: `tools/texture_names_trex.txt`.
 
 ## Not in step 1 yet
 Taming, personalities, genetics/rarity breeding, eggs, affection, abilities, riding, other species, vore add-on.
+
+---
+## Step 2 - taming and personalities (Trex)
+* Each beast gets a random personality at spawn (placeholder: equal odds). See it with
+  `/data get entity @e[type=benignbeasts:trex,limit=1,sort=nearest]` -> `Personality`.
+* Tame by right-clicking with any raw meat (beef, porkchop, mutton, chicken, rabbit). Chance and rules per
+  personality are in `TamingRules.java` (all numbers are placeholders).
+  Confident: don't sprint. Shy: crouch + don't sprint. Arrogant: crouch + all 4 armor slots filled.
+  Loner: no other tamed beast of yours and no other player within 24 blocks.
+  Protective: better odds with less armor / low health. Playful: better odds while sprinting / jumping.
+  If a requirement isn't met the beast refuses and the item is kept (a hint shows in the action bar; hints are
+  for testing and can be removed). Otherwise the item is used and it rolls the chance.
+* Tamed: right-click with an empty hand to cycle FOLLOW -> WANDER -> SIT. In FOLLOW it also fights what hurts
+  you or what you attack. A tamed beast never attacks its owner or the owner's other pets.
+* Not in this step: affection, favorite-food effects, saddles/riding, breeding.
+
+---
+## Step 3 - Dakotaraptor (AI type 3, small carnivore)
+* New: `SmallCarnivoreEntity` (shared AI for Dakotaraptor / Velociraptor / Smilodon), `DakotaraptorEntity`,
+  `PackFollowGoal`. Imported with `python tools/import_species.py dakotaraptor <folder>` (9 vore bones stripped,
+  all 4 animations kept in full, 25 textures: 13 Common, 7 Uncommon, 5 Rare).
+* Wild Dakotaraptors spawn in plains / meadow in groups of 3 (sometimes 4-6). They stick near a pack leader, the
+  whole pack joins a fight when one is hurt, and wild ones hunt chickens and rabbits (placeholder).
+* Taming works exactly like the Trex (raw meat or bones; favorite food raw chicken).
+* Not done yet: fast attack speed (the model has no attack animation and vanilla melee has a fixed 1-second
+  swing), per-species quirks (Smilodon burst-and-rest).
+* The raptor's head bone is called `Head` (capital), so the head-look code checks both spellings.
+* `getJumpPower()` is overridden for the higher jump. If the build complains about that method, tell me.
