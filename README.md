@@ -89,10 +89,28 @@ Numbers all live in `AffectionRules.java` and `AffectionTier.java` (placeholders
   drops when the beast dies). Only the owner can ride. Saddled + empty-hand right-click (no sneak) = mount;
   sneak to dismount. Sneak + empty hand is still "pet".
 * Steering: look direction turns it, WASD moves it, using the beast's own speed (including affection buffs).
-  Its own AI is paused while ridden. A Distrustful beast (affection below 0) refuses to be mounted and throws off
+  Its own AI is paused while ridden (via isImmobile). A Distrustful beast (affection below 0) refuses to be mounted and throws off
   a rider. Riding counts as time together for affection.
-* `BeastSpecies` has `rideable`, `riderHeight` and `riderForward` (seat position, tuned by eye on the torso top;
+* `BeastSpecies` has `rideable`, `riderHeight` and `riderForward` (where the rider's feet go, set 0.6 below the torso top;
   scale with `modelScale`). The client's "can't be ridden" species just set `rideable` to false.
 * Trade-off to decide with the client: a saddled beast can't have its Follow/Wander/Sit changed by plain
   right-click (that click mounts). Take the saddle off, change the command, put it back on.
 * Not done: jumping while riding, species abilities while ridden (Triceratops 3x3 mining, Spinosaurus fishing).
+
+---
+## Controls (current)
+Empty hand on your own tamed beast:
+* **Crouch + click**: cycle FOLLOW -> WANDER -> SIT (works while saddled too).
+* **Click** (not crouching): mount it if it is saddled, otherwise pet it (raises affection, shows affection and tier).
+* Saddle in hand: equip / remove the saddle. Favorite food or other tame item in hand: feed it.
+(This replaces the older notes above that had sneak = pet and plain click = change command.)
+
+---
+## Raptor UV test texture
+`textures/entity/dakotaraptor/test/raptor_base_fixed_uv.png` is the client's "fixed UV" base texture, kept OUT of the
+random spawn pool. Spawn one with it:
+  `/summon benignbeasts:dakotaraptor ~ ~ ~ {Coat:"test/raptor_base_fixed_uv"}`
+and the old one for comparison:
+  `/summon benignbeasts:dakotaraptor ~ ~ ~ {Coat:"common/raptor_basetexture"}`
+(Re-running tools/import_species.py wipes this folder, so copy the file back or move it into the Textures/Common
+folder you import from once it is approved.)
