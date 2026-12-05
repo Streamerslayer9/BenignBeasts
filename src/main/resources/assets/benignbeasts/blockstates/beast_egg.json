@@ -1,9 +1,0 @@
-{
-  "multipart": [
-    {
-      "apply": {
-        "model": "benignbeasts:block/beast_egg"
-      }
-    }
-  ]
-}
